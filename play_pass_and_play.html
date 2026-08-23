@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>2-Player Open-Tableau Poker — Pass & Play</title>
+<style>
+  :root{
+    --felt-dark:#0a2e22;
+    --felt:#0f3d2e;
+    --felt-light:#155038;
+    --card-face:#f6f1e4;
+    --card-back:#1c3a2e;
+    --ink:#1c1a15;
+    --gold:#c9a13b;
+    --gold-dim:#8a7130;
+    --red:#a8323a;
+    --muted:#a9c2b4;
+    --danger:#c95b3b;
+    --ok:#5a9c6e;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--felt-dark);color:var(--card-face);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}
+  body{
+    background:radial-gradient(1200px 600px at 50% -10%, var(--felt-light), var(--felt) 60%, var(--felt-dark) 100%);
+    min-height:100vh; padding:16px 12px 60px;
+  }
+  .wrap{max-width:920px;margin:0 auto;}
+  h1{font-family:Georgia,serif;font-weight:700;font-size:24px;margin:0 0 2px;text-align:center;}
+  .subtitle{text-align:center;color:var(--muted);font-size:13px;margin:0 0 16px;}
+
+  .panel{
+    background:rgba(10,25,19,0.55);
+    border:1px solid rgba(201,161,59,0.25);
+    border-radius:14px; padding:14px; margin-bottom:14px;
+    box-shadow:inset 0 0 40px rgba(0,0,0,0.25);
+  }
+
+  .statusbar{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:center;font-size:13px;color:var(--muted);}
+  .statusbar b{color:var(--card-face);}
+  .turn-pill{
+    display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;
+    font-family:Georgia,serif;font-size:13px;letter-spacing:0.4px;
+  }
+  .turn-pill.p1{background:rgba(90,156,110,0.25);color:#8fd3a4;border:1px solid rgba(90,156,110,0.5);}
+  .turn-pill.p2{background:rgba(201,161,59,0.2);color:var(--gold);border:1px solid rgba(201,161,59,0.5);}
+  .turn-pill.over{background:rgba(255,255,255,0.08);color:var(--muted);border:1px solid rgba(255,255,255,0.15);}
+
+  .card{
+    width:46px;height:64px;background:var(--card-face);border-radius:6px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-family:Georgia,serif;font-weight:700;font-size:16px;color:var(--ink);
+    box-shadow:0 2px 4px rgba(0,0,0,0.4); flex-shrink:0; position:relative;
+    transition:transform .12s;
+  }
+  .card.red{color:var(--red);}
+  .card .suit{font-size:14px;margin-top:2px;}
+  .card.back{background:repeating-linear-gradient(45deg,var(--card-back),var(--card-back) 4px,#254a3a 4px,#254a3a 8px);border:1px solid rgba(201,161,59,0.3);}
+  .card.selectable{cursor:pointer;}
+  .card.selectable:hover{transform:translateY(-4px);}
+  .card.selected{transform:translateY(-8px);box-shadow:0 0 0 3px var(--gold), 0 4px 8px rgba(0,0,0,0.5);}
+  .card.justplayed{box-shadow:0 0 0 2px var(--ok);}
+
+  .hand-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;min-height:64px;}
+
+  .table-columns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+  @media (max-width:560px){ .table-columns{grid-template-columns:repeat(2,1fr);} }
+  .column-strip{background:rgba(0,0,0,0.15);border-radius:8px;padding:8px 5px;display:flex;flex-direction:column;}
+  .strip-half{display:flex;flex-direction:column;gap:5px;min-height:110px;}
+  .strip-half.top{justify-content:flex-end;}
+  .strip-half.bottom{justify-content:flex-start;}
+  .strip-divider{display:flex;align-items:center;justify-content:center;gap:6px;padding:5px 0;margin:2px 0;
+    border-top:1px solid rgba(201,161,59,0.35);border-bottom:1px solid rgba(201,161,59,0.35);}
+  .strip-divider .col-num{font-family:Georgia,serif;font-size:12px;color:var(--gold);}
+  .strip-count{font-size:9px;color:var(--muted);}
+  .column-strip .card{width:100%;height:32px;font-size:12px;flex-direction:row;gap:4px;}
+  .column-strip .card .suit{margin:0;font-size:12px;}
+  .column-strip .slot-target{
+    width:100%;height:32px;border:1.5px dashed rgba(201,161,59,0.4);border-radius:6px;
+    display:flex;align-items:center;justify-content:center;color:rgba(201,161,59,0.6);font-size:11px;
+  }
+  .column-strip .slot-target.playable{cursor:pointer;border-color:var(--gold);color:var(--gold);background:rgba(201,161,59,0.08);}
+  .column-strip .slot-target.playable:hover{background:rgba(201,161,59,0.18);}
+  .side-caption{font-family:Georgia,serif;font-size:11px;color:var(--muted);text-align:center;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:3px;}
+
+  .action-bar{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:10px;}
+  button{font-family:inherit;font-size:14px;border-radius:8px;border:1px solid rgba(201,161,59,0.4);
+    padding:9px 16px;background:rgba(255,255,255,0.06);color:var(--card-face);cursor:pointer;}
+  button.primary{background:var(--gold);color:var(--ink);font-weight:700;border:none;}
+  button.danger{background:var(--danger);color:#fff;border:none;}
+  button:disabled{opacity:0.35;cursor:not-allowed;}
+  input[type=text],select{font-family:inherit;font-size:13px;border-radius:8px;border:1px solid rgba(201,161,59,0.4);
+    padding:7px 10px;background:rgba(255,255,255,0.06);color:var(--card-face);}
+
+  .hint{text-align:center;color:var(--muted);font-size:13px;min-height:18px;margin-top:6px;}
+  .hint.active{color:var(--gold);}
+
+  .setup{text-align:center;}
+  .setup .row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:14px 0;}
+  .setup label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:5px;}
+
+  .final-score{text-align:center;font-family:Georgia,serif;font-size:32px;margin:6px 0 4px;}
+  .final-score .p1{color:#8fd3a4;} .final-score .p2{color:var(--gold);}
+  .result-line{text-align:center;color:var(--muted);font-size:14px;margin-bottom:10px;}
+  .col-breakdown{display:flex;flex-direction:column;gap:6px;margin-top:10px;}
+  .col-row{display:flex;align-items:center;gap:10px;font-size:13px;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,0.15);}
+  .col-row .label{width:80px;color:var(--muted);}
+  .col-row .winner{margin-left:auto;font-weight:700;}
+  .col-row .winner.p1{color:#8fd3a4;} .col-row .winner.p2{color:var(--gold);} .col-row .winner.tie{color:var(--muted);}
+
+  footer{text-align:center;color:var(--muted);font-size:11px;margin-top:20px;opacity:0.6;}
+
+  .pass-overlay{
+    position:fixed; inset:0; background:var(--felt-dark); z-index:100;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:24px; text-align:center;
+  }
+  .pass-overlay .icon{font-size:48px; margin-bottom:12px;}
+  .pass-overlay h2{font-family:Georgia,serif; font-size:22px; margin:0 0 8px;}
+  .pass-overlay p{color:var(--muted); font-size:14px; margin:0 0 24px; max-width:320px;}
+  .pass-overlay button{font-size:16px; padding:14px 28px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>2-Player Open-Tableau Poker</h1>
+  <div class="subtitle">Pass & Play — same phone, hidden hands</div>
+
+  <div class="panel setup" id="setupPanel">
+    <p>Two players, one phone. Each of you only sees your own hand — the
+       screen hides between turns so you can hand the phone over safely.</p>
+    <div class="row">
+      <label>Player 1 name
+        <input type="text" id="p1Name" placeholder="Player 1" maxlength="16">
+      </label>
+      <label>Player 2 name
+        <input type="text" id="p2Name" placeholder="Player 2" maxlength="16">
+      </label>
+    </div>
+    <div class="row">
+      <label>Who goes first
+        <select id="setupFirst">
+          <option value="p1">Player 1</option>
+          <option value="p2">Player 2</option>
+          <option value="random" selected>Random</option>
+        </select>
+      </label>
+    </div>
+    <button class="primary" id="startBtn">Deal cards & start</button>
+  </div>
+
+  <div id="gameArea" style="display:none;">
+    <div class="panel">
+      <div class="statusbar">
+        <span class="turn-pill" id="turnPill">—</span>
+        <span>Deck: <b id="deckCount">0</b> left</span>
+        <span><b id="p1Label">Player 1</b> burn: <b id="p1BurnStatus">available</b></span>
+        <span><b id="p2Label">Player 2</b> burn: <b id="p2BurnStatus">available</b></span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="side-caption" id="topCaption">Player 2</div>
+      <div class="table-columns" id="tableColumnsGrid"></div>
+      <div class="side-caption" id="bottomCaption" style="margin-top:4px;">Player 1</div>
+    </div>
+
+    <div class="panel">
+      <div class="side-caption" id="activeHandCaption">Your hand</div>
+      <div class="hand-row" id="handRow"></div>
+      <div class="action-bar">
+        <button class="danger" id="burnBtn" disabled>Burn selected card</button>
+      </div>
+      <div class="hint" id="hint">Select a card, then tap an open column to play it.</div>
+    </div>
+  </div>
+
+  <div class="panel" id="endPanel" style="display:none;">
+    <div class="final-score" id="finalScore"></div>
+    <div class="result-line" id="resultLine"></div>
+    <div class="col-breakdown" id="colBreakdown"></div>
+    <div class="action-bar">
+      <button class="primary" id="playAgainBtn">Play again</button>
+    </div>
+  </div>
+
+  <footer>2-Player Open-Tableau Poker — hotseat mode</footer>
+</div>
+
+<div class="pass-overlay" id="passOverlay" style="display:none;">
+  <div class="icon">🤝</div>
+  <h2 id="passTitle">Pass the phone to Player 2</h2>
+  <p id="passSubtitle">Player 1, look away — Player 2 is about to see their hand.</p>
+  <button class="primary" id="passRevealBtn">I'm Player 2 — show my hand</button>
+</div>
+
+<script>
+function makeDeck(){ const d=[]; for (let r=2;r<=14;r++) for (let s=0;s<4;s++) d.push({r,s}); return d; }
+
+function handRank(cards) {
+  const ranks = cards.map(c => c.r).sort((a,b)=>b-a);
+  const suits = cards.map(c => c.s);
+  const n = cards.length;
+  const rankCounts = {};
+  for (const r of ranks) rankCounts[r] = (rankCounts[r]||0)+1;
+  const counts = Object.entries(rankCounts).map(([r,c])=>[+r,c]).sort((a,b)=> b[1]-a[1] || b[0]-a[0]);
+  const isFlush = n===5 && new Set(suits).size===1;
+  const uniq = [...new Set(ranks)].sort((a,b)=>b-a);
+  let isStraight=false, straightHigh=null;
+  if (n===5 && uniq.length===5) {
+    if (uniq[0]-uniq[4]===4) { isStraight=true; straightHigh=uniq[0]; }
+    else if (uniq.join(',')==='14,5,4,3,2') { isStraight=true; straightHigh=5; }
+  }
+  if (n<5) {
+    let cat=0;
+    if (counts[0][1]===4) cat=7;
+    else if (counts[0][1]===3) cat=3;
+    else if (counts[0][1]===2 && counts.length>1 && counts[1][1]===2) cat=2;
+    else if (counts[0][1]===2) cat=1;
+    return [cat, counts.map(c=>c[0]).concat(ranks)];
+  }
+  if (isStraight && isFlush) return [8, [straightHigh]];
+  if (counts[0][1]===4) { const kicker = Math.max(...ranks.filter(r=>r!==counts[0][0])); return [7, [counts[0][0], kicker]]; }
+  if (counts[0][1]===3 && counts[1][1]===2) return [6, [counts[0][0], counts[1][0]]];
+  if (isFlush) return [5, ranks];
+  if (isStraight) return [4, [straightHigh]];
+  if (counts[0][1]===3) { const kickers = ranks.filter(r=>r!==counts[0][0]).sort((a,b)=>b-a); return [3, [counts[0][0], ...kickers]]; }
+  if (counts[0][1]===2 && counts[1][1]===2) {
+    const pairRanks = [counts[0][0], counts[1][0]].sort((a,b)=>b-a);
+    const kicker = Math.max(...ranks.filter(r=>!pairRanks.includes(r)));
+    return [2, [...pairRanks, kicker]];
+  }
+  if (counts[0][1]===2) { const kickers = ranks.filter(r=>r!==counts[0][0]).sort((a,b)=>b-a); return [1, [counts[0][0], ...kickers]]; }
+  return [0, ranks];
+}
+
+function legalActions(state){
+  const p = state.toMove;
+  const hand = state.hands[p];
+  const openSlots = [0,1,2,3].filter(i=>state.tables[p][i].length<5);
+  const actions=[];
+  for (const c of hand) for (const s of openSlots) actions.push({type:'play', card:c, slot:s});
+  if (!state.burned[p]) for (const c of hand) actions.push({type:'burn', card:c});
+  return actions;
+}
+
+function stepState(state, action){
+  const p = state.toMove;
+  const q = 1-p;
+  let hands = state.hands.slice();
+  let tables = state.tables;
+  let burned = state.burned;
+  if (action.type==='burn'){
+    hands[p] = state.hands[p].filter(c => !(c.r===action.card.r && c.s===action.card.s));
+    burned = p===0 ? [true, burned[1]] : [burned[0], true];
+  } else {
+    hands[p] = state.hands[p].filter(c => !(c.r===action.card.r && c.s===action.card.s));
+    const cols = state.tables[p].slice();
+    cols[action.slot] = [...state.tables[p][action.slot], action.card];
+    tables = p===0 ? [cols, state.tables[1]] : [state.tables[0], cols];
+  }
+  let done, deckPos, toMove=q;
+  if (state.deckPos < state.deckCards.length){
+    hands[q] = [...state.hands[q], state.deckCards[state.deckPos]];
+    deckPos = state.deckPos + 1;
+    done = false;
+  } else {
+    hands[q] = state.hands[q];
+    deckPos = state.deckPos;
+    done = true;
+  }
+  return { hands, tables, burned, deckCards: state.deckCards, deckPos, toMove, done };
+}
+
+function isTerminal(state){
+  if (state.done) return true;
+  return legalActions(state).length === 0;
+}
+
+const SUITS = ['s','h','d','c'];
+const SUIT_SYMBOL = {s:'\u2660', h:'\u2665', d:'\u2666', c:'\u2663'};
+const RANK_LABEL = r => ({11:'J',12:'Q',13:'K',14:'A'}[r] || String(r));
+
+let game = null;
+let selectedCard = null;
+let awaitingReveal = true;
+
+function newDeal(firstMover){
+  const deck = makeDeck();
+  for (let i=deck.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [deck[i],deck[j]]=[deck[j],deck[i]]; }
+  const hand0 = deck.splice(0,5);
+  const hand1 = deck.splice(0,5);
+  const emptyTables = [[[],[],[],[]],[[],[],[],[]]];
+  let state = { hands:[hand0,hand1], tables:emptyTables, burned:[false,false],
+                deckCards: deck, deckPos:0, toMove: firstMover, done:false };
+  state.hands[state.toMove] = [...state.hands[state.toMove], state.deckCards[state.deckPos]];
+  state.deckPos += 1;
+  return state;
+}
+
+function fmtCard(c){ return `${RANK_LABEL(c.r)}${SUIT_SYMBOL[SUITS[c.s]]}`; }
+
+function makeCardEl(c, selectable, selected, justplayed){
+  const div = document.createElement('div');
+  const red = (SUITS[c.s]==='h' || SUITS[c.s]==='d');
+  div.className = 'card' + (red?' red':'') + (selectable?' selectable':'') + (selected?' selected':'') + (justplayed?' justplayed':'');
+  div.innerHTML = `<div>${RANK_LABEL(c.r)}</div><div class="suit">${SUIT_SYMBOL[SUITS[c.s]]}</div>`;
+  return div;
+}
+
+function playerName(i){
+  return game.names[i] || (i===0 ? 'Player 1' : 'Player 2');
+}
+
+function showPassOverlay(toPlayerIndex, thenCallback){
+  awaitingReveal = true;
+  const overlay = document.getElementById('passOverlay');
+  const title = document.getElementById('passTitle');
+  const subtitle = document.getElementById('passSubtitle');
+  const btn = document.getElementById('passRevealBtn');
+  document.getElementById('gameArea').style.display = 'none';
+  document.getElementById('endPanel').style.display = 'none';
+  title.textContent = `Pass the phone to ${playerName(toPlayerIndex)}`;
+  subtitle.textContent = `${playerName(1-toPlayerIndex)}, look away — ${playerName(toPlayerIndex)} is about to see their hand.`;
+  btn.textContent = `I'm ${playerName(toPlayerIndex)} — show my hand`;
+  overlay.style.display = 'flex';
+  btn.onclick = () => {
+    overlay.style.display = 'none';
+    awaitingReveal = false;
+    thenCallback();
+  };
+}
+
+function startGame(){
+  const p1n = document.getElementById('p1Name').value.trim();
+  const p2n = document.getElementById('p2Name').value.trim();
+  const firstChoice = document.getElementById('setupFirst').value;
+  let firstMover = firstChoice==='p1' ? 0 : firstChoice==='p2' ? 1 : Math.floor(Math.random()*2);
+  const state = newDeal(firstMover);
+  game = { state, burnCards:[null,null], names:[p1n, p2n], over:false };
+  document.getElementById('p1Label').textContent = playerName(0);
+  document.getElementById('p2Label').textContent = playerName(1);
+  document.getElementById('setupPanel').style.display = 'none';
+  selectedCard = null;
+  showPassOverlay(game.state.toMove, render);
+}
+
+function render(){
+  if (!game || game.over) return;
+  if (awaitingReveal) return;
+  document.getElementById('gameArea').style.display = 'block';
+  const state = game.state;
+  const active = state.toMove;
+
+  document.getElementById('deckCount').textContent = state.deckCards.length - state.deckPos;
+  document.getElementById('p1BurnStatus').textContent = state.burned[0] ? 'used' : 'available';
+  document.getElementById('p2BurnStatus').textContent = state.burned[1] ? 'used' : 'available';
+  const pill = document.getElementById('turnPill');
+  pill.className = 'turn-pill ' + (active===0 ? 'p1' : 'p2');
+  pill.textContent = `${playerName(active)}'s turn`;
+
+  document.getElementById('topCaption').textContent = playerName(1-active);
+  document.getElementById('bottomCaption').textContent = playerName(active);
+  const grid = document.getElementById('tableColumnsGrid');
+  grid.innerHTML = '';
+  for (let i=0;i<4;i++){
+    const strip = document.createElement('div');
+    strip.className = 'column-strip';
+    const topHalf = document.createElement('div');
+    topHalf.className = 'strip-half top';
+    for (const c of state.tables[1-active][i]) topHalf.appendChild(makeCardEl(c,false,false,false));
+    const divider = document.createElement('div');
+    divider.className = 'strip-divider';
+    divider.innerHTML = `<span class="col-num">Col ${i+1}</span><span class="strip-count">${state.tables[0][i].length}v${state.tables[1][i].length}</span>`;
+    const bottomHalf = document.createElement('div');
+    bottomHalf.className = 'strip-half bottom';
+    for (const c of state.tables[active][i]) bottomHalf.appendChild(makeCardEl(c,false,false,false));
+    if (state.tables[active][i].length < 5 && selectedCard){
+      const target = document.createElement('div');
+      target.className = 'slot-target playable';
+      target.textContent = 'Play here';
+      target.onclick = () => playCard(selectedCard, i);
+      bottomHalf.appendChild(target);
+    }
+    strip.appendChild(topHalf); strip.appendChild(divider); strip.appendChild(bottomHalf);
+    grid.appendChild(strip);
+  }
+
+  document.getElementById('activeHandCaption').textContent = `${playerName(active)}'s hand`;
+  const handRow = document.getElementById('handRow');
+  handRow.innerHTML = '';
+  for (const c of state.hands[active]){
+    const selected = selectedCard && selectedCard.r===c.r && selectedCard.s===c.s;
+    const el = makeCardEl(c, true, selected, false);
+    el.onclick = () => { selectedCard = selected ? null : c; render(); };
+    handRow.appendChild(el);
+  }
+
+  const burnBtn = document.getElementById('burnBtn');
+  burnBtn.disabled = !selectedCard || state.burned[active];
+  burnBtn.onclick = burnSelectedCard;
+
+  const hint = document.getElementById('hint');
+  if (state.burned[active] && !selectedCard){
+    hint.textContent = 'Select a card, then tap an open column to play it. (Burn already used.)';
+    hint.className = 'hint';
+  } else if (selectedCard){
+    hint.textContent = `${RANK_LABEL(selectedCard.r)}${SUIT_SYMBOL[SUITS[selectedCard.s]]} selected — tap a column to play it, or burn it.`;
+    hint.className = 'hint active';
+  } else {
+    hint.textContent = 'Select a card, then tap an open column to play it.';
+    hint.className = 'hint';
+  }
+}
+
+function afterMove(){
+  selectedCard = null;
+  const state = game.state;
+  if (isTerminal(state)){
+    finishGame();
+    return;
+  }
+  showPassOverlay(state.toMove, render);
+}
+
+function playCard(c, colIndex){
+  const state = game.state;
+  const action = {type:'play', card:c, slot:colIndex};
+  game.state = stepState(state, action);
+  afterMove();
+}
+
+function burnSelectedCard(){
+  if (!selectedCard) return;
+  const state = game.state;
+  const p = state.toMove;
+  if (state.burned[p]) return;
+  game.burnCards[p] = selectedCard;
+  const action = {type:'burn', card:selectedCard};
+  game.state = stepState(state, action);
+  afterMove();
+}
+
+function finishGame(){
+  game.over = true;
+  awaitingReveal = false;
+  document.getElementById('gameArea').style.display = 'none';
+  document.getElementById('passOverlay').style.display = 'none';
+  document.getElementById('endPanel').style.display = 'block';
+  const state = game.state;
+  let wins = [0,0];
+  const rows = [];
+  for (let i=0;i<4;i++){
+    const r0 = handRank(state.tables[0][i]);
+    const r1 = handRank(state.tables[1][i]);
+    let w = 'tie';
+    if (r0[0]>r1[0] || (r0[0]===r1[0] && JSON.stringify(r0[1])>JSON.stringify(r1[1]))) { w='p1'; wins[0]++; }
+    else if (r1[0]>r0[0] || (r1[0]===r0[0] && JSON.stringify(r1[1])>JSON.stringify(r0[1]))) { w='p2'; wins[1]++; }
+    rows.push({label:`Column ${i+1}`, w});
+  }
+  const h0 = handRank(state.hands[0]);
+  const h1 = handRank(state.hands[1]);
+  let hw = 'tie';
+  if (h0[0]>h1[0] || (h0[0]===h1[0] && JSON.stringify(h0[1])>JSON.stringify(h1[1]))) { hw='p1'; wins[0]++; }
+  else if (h1[0]>h0[0] || (h1[0]===h0[0] && JSON.stringify(h1[1])>JSON.stringify(h0[1]))) { hw='p2'; wins[1]++; }
+  rows.push({label:'Hidden hand', w:hw});
+
+  document.getElementById('finalScore').innerHTML =
+    `<span class="p1">${wins[0]}</span> &ndash; <span class="p2">${wins[1]}</span>`;
+  const winnerText = wins[0]>wins[1] ? `${playerName(0)} wins!` : wins[1]>wins[0] ? `${playerName(1)} wins!` : `It's a tie!`;
+  document.getElementById('resultLine').textContent = `${winnerText}  (${playerName(0)} vs ${playerName(1)})`;
+  const bd = document.getElementById('colBreakdown');
+  bd.innerHTML = rows.map(r=>`<div class="col-row"><span class="label">${r.label}</span><span class="winner ${r.w}">${r.w==='tie'?'Tie':(r.w==='p1'?playerName(0):playerName(1))}</span></div>`).join('');
+
+  const revealDiv = document.createElement('div');
+  revealDiv.className = 'panel';
+  revealDiv.innerHTML = `<div class="side-caption">Final boards (both hands revealed)</div>`;
+  const grid = document.createElement('div');
+  grid.className = 'table-columns';
+  for (let i=0;i<4;i++){
+    const strip = document.createElement('div');
+    strip.className = 'column-strip';
+    const topHalf = document.createElement('div'); topHalf.className='strip-half top';
+    for (const c of state.tables[1][i]) topHalf.appendChild(makeCardEl(c,false,false,false));
+    const divider = document.createElement('div'); divider.className='strip-divider';
+    divider.innerHTML = `<span class="col-num">Col ${i+1}</span>`;
+    const bottomHalf = document.createElement('div'); bottomHalf.className='strip-half bottom';
+    for (const c of state.tables[0][i]) bottomHalf.appendChild(makeCardEl(c,false,false,false));
+    strip.appendChild(topHalf); strip.appendChild(divider); strip.appendChild(bottomHalf);
+    grid.appendChild(strip);
+  }
+  revealDiv.appendChild(grid);
+  const handsDiv = document.createElement('div');
+  handsDiv.style.marginTop = '12px';
+  handsDiv.innerHTML = `<div class="side-caption">${playerName(0)}'s hidden hand</div>`;
+  const h0row = document.createElement('div'); h0row.className='hand-row';
+  for (const c of state.hands[0]) h0row.appendChild(makeCardEl(c,false,false,false));
+  handsDiv.appendChild(h0row);
+  const h1cap = document.createElement('div'); h1cap.className='side-caption'; h1cap.style.marginTop='8px';
+  h1cap.textContent = `${playerName(1)}'s hidden hand`;
+  handsDiv.appendChild(h1cap);
+  const h1row = document.createElement('div'); h1row.className='hand-row';
+  for (const c of state.hands[1]) h1row.appendChild(makeCardEl(c,false,false,false));
+  handsDiv.appendChild(h1row);
+  revealDiv.appendChild(handsDiv);
+  document.getElementById('endPanel').insertBefore(revealDiv, document.getElementById('endPanel').firstChild);
+}
+
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('playAgainBtn').onclick = () => {
+  document.getElementById('endPanel').style.display = 'none';
+  const ep = document.getElementById('endPanel');
+  const revealPanels = ep.querySelectorAll('.panel');
+  revealPanels.forEach(p => p.remove());
+  document.getElementById('setupPanel').style.display = 'block';
+  game = null;
+};
+</script>
+</body>
+</html>
