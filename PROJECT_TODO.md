@@ -10,6 +10,15 @@ trusting," because nearly every plausible-sounding idea in this game
 turned out to need at least one round of real debugging before it
 actually worked.
 
+> **December 2026 update.** Four roadmap items below are done: the statistical
+> benchmark harness (`bench/`), CI, parallel determinizations and a true
+> shared-tree ISMCTS (both in `cpp/`). The harness also re-tested decisions made
+> here from 8-10 games; where they disagree, trust the numbers in README.md.
+> Sections 3-11 are kept as written, so they call the PIMC search in `solver.py`
+> "ISMCTS/PIMC". The browser tools now use the settings
+> that won. **Next:** port the shared-tree ISMCTS to the browser engine, and
+> find where its advantage fades as the time budget grows.
+
 ---
 
 ## 1. The Game

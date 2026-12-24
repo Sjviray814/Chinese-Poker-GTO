@@ -1,0 +1,13 @@
+comparison,a,b,games,a_score,ci95_half_width
+Search vs. heuristic alone,pimc:20x100,heuristic,4000,0.8988,0.0092
+Straight bonus on (0.5) vs. shipped (0),"pimc:20x100,rollout_straight_w=0.5,tree_straight_w=0.5",pimc:20x100,6000,0.5135,0.0117
+Junk penalty off vs. shipped (1.5),"pimc:20x100,rollout_junk_w=0,tree_junk_w=0",pimc:20x100,6000,0.5161,0.0118
+Hand synergy 7 vs. shipped (2),"pimc:20x100,hand_synergy_w=7",pimc:20x100,6000,0.5108,0.0118
+Hand synergy 0 vs. shipped (2),"pimc:20x100,hand_synergy_w=0",pimc:20x100,6000,0.5108,0.0118
+Tie rule off (z=0) vs. shipped (z=2),"pimc:20x100,significance_z=0",pimc:20x100,6000,0.2713,0.0108
+Tie rule z=1.5 vs. shipped (z=2),"pimc:20x100,significance_z=1.5",pimc:20x100,6000,0.4444,0.0117
+4 deep trees (4x500) vs. 20x100,pimc:4x500,pimc:20x100,6000,0.2977,0.0112
+100 shallow trees (100x20) vs. 20x100,pimc:100x20,pimc:20x100,6000,0.5687,0.0116
+5x more search (100x100) vs. 20x100,pimc:100x100,pimc:20x100,2000,0.5607,0.0208
+"ISMCTS vs. PIMC, 2,000 iterations",ismcts:1x2000,pimc:20x100,6000,0.6108,0.0114
+"ISMCTS vs. PIMC, 10,000 iterations",ismcts:1x10000,pimc:100x100,1400,0.6282,0.0241

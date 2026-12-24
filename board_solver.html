@@ -756,7 +756,7 @@ async function solveBoard(rootHandS, rootTableS, oppTableS, rootBurnedS, rootBur
   const rng = makeRng(Date.now() % 2147483647);
   const actionStats = new Map();
   const start = Date.now();
-  let dets=0;
+  let dets=0, lastYield=start;
   while (Date.now()-start < timeBudgetMs){
     const det = determinize(rootHandS, rootTableS, oppTableS, rootBurnedS, rootBurnCard, oppBurnedS, rng);
     const stats = mctsSearch(det, 0, itersPerDet, rng);
@@ -767,7 +767,10 @@ async function solveBoard(rootHandS, rootTableS, oppTableS, rootBurnedS, rootBur
     }
     dets++;
     if (onProgress) onProgress(dets, Date.now()-start);
-    await new Promise(r=>setTimeout(r,0)); // yield to keep the UI responsive
+    if (Date.now()-lastYield >= 50){ // yield to keep the UI responsive (a pause costs ~4ms)
+      await new Promise(r=>setTimeout(r,0));
+      lastYield = Date.now();
+    }
   }
   const ranked = [...actionStats.entries()].map(([key,[v,val,action]])=>{
     const winRate = v>0 ? (val/v+1)/2 : 0.5;
@@ -780,7 +783,7 @@ async function solveBoard(rootHandS, rootTableS, oppTableS, rootBurnedS, rootBur
   // top-ranked one (not just the top-2), and use heuristicAction to
   // break the tie ONLY within that group -- never override a move
   // search has confidently ranked as worse.
-  const significanceZ = 1.5;
+  const significanceZ = 2.0;  // same as solver.py; see README.md
   const se = (wr, v) => v > 0 ? Math.sqrt(wr*(1-wr)/v) : 1.0;
   if (ranked.length >= 2){
     const seTop = se(ranked[0].winRate, ranked[0].visits);
@@ -824,7 +827,7 @@ document.getElementById('solveBtn').onclick = async ()=>{
   const timeBudget = parseInt(document.getElementById('timeBudget').value, 10);
   btn.disabled = true;
   document.getElementById('resultsPanel').style.display='none';
-  const itersPerDet = 120;
+  const itersPerDet = 20;
   const onProgress = (dets, ms)=>{ status.textContent = `Searching… ${dets} scenarios explored (${(ms/1000).toFixed(1)}s)`; };
   status.textContent = 'Searching…';
   await new Promise(r=>setTimeout(r,30)); // let the "Searching..." state paint first
