@@ -120,8 +120,13 @@ difference. "20x100" is 20 deals searched for 100 iterations each.
 
 These are self-play results at small, fixed budgets (2,000 iterations a move
 unless shown). They measure strength against this bot, not against people, and
-may differ at larger budgets. The browser tools still use the original PIMC
-engine and settings.
+may differ at larger budgets.
+
+**Applied to the browser tools.** They were still on z=1.5 and 100-120
+iterations per deal. At what the 4-second setting manages in JavaScript (about
+8,500 iterations a move), z=2 with 20 iterations per deal scored 62.5% ± 3.1%
+against the old settings over 800 games, so both pages now use that. They still
+run PIMC, not ISMCTS.
 
 ## Status
 
